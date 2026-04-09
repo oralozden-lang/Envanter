@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "265140202059",
+    "project_id": "envanter-56139",
+    "storage_bucket": "envanter-56139.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:265140202059:android:347fcf272843e6b54b7bce",
+        "android_client_info": {
+          "package_name": "com.example.envanter"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBV7uza0jeETyIU_iZ11jTn0xIPngJ0cLc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
