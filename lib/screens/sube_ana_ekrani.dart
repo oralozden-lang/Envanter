@@ -156,10 +156,32 @@ class _SubeBolumlerEkraniState extends State<SubeBolumlerEkrani> {
     _verileriYukle();
   }
 
-  Future<void> _verileriYukle() async {
+  Future<void> _verileriYukle({String? tarihOverride}) async {
     setState(() => _yukleniyor = true);
     final ayarlar = await _service.ayarlariGetir();
-    final tarih = _service.guncelTarihiGetir(ayarlar.gunKapanisSaati);
+
+    String tarih;
+    if (tarihOverride != null) {
+      tarih = tarihOverride;
+    } else {
+      // Bugünün tarihi
+      final bugun = _service.guncelTarihiGetir(ayarlar.gunKapanisSaati);
+      // Bugün kapandıysa yarının tarihini aç
+      final bugunKapali = await _service.gunKapaliMi(widget.sube.id, bugun);
+      if (bugunKapali) {
+        final parcalar = bugun.split('-');
+        final dt = DateTime(
+          int.parse(parcalar[0]),
+          int.parse(parcalar[1]),
+          int.parse(parcalar[2]),
+        ).add(const Duration(days: 1));
+        tarih =
+            '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+      } else {
+        tarih = bugun;
+      }
+    }
+
     final bolumler = await _service.bolumleriGetir(widget.sube.id);
     final gunKapali = await _service.gunKapaliMi(widget.sube.id, tarih);
 
@@ -284,40 +306,60 @@ class _SubeBolumlerEkraniState extends State<SubeBolumlerEkrani> {
     );
   }
 
-  Future<void> _gunuKapat() async {
-    final onay = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Günü Kapat'),
-        content: Text(
-          '$_tarih tarihli sayımı kapatmak istediğinize emin misiniz?',
+  Future<void> _sonucSayfasinaGit() async {
+    final kapandi = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SayimSonucEkrani(
+          sube: widget.sube,
+          tarih: _tarih,
+          gunKapali: _gunKapali,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('İptal'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Günü Kapat'),
-          ),
-        ],
       ),
     );
-    if (onay == true) {
-      await _service.gunuKapat(widget.sube.id, _tarih);
-      setState(() => _gunKapali = true);
-      if (!mounted) return;
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => SayimSonucEkrani(sube: widget.sube, tarih: _tarih),
+    if (kapandi == true) {
+      _verileriYukle();
+    }
+  }
+
+  Future<void> _tarihSec(BuildContext context) async {
+    final simdi = DateTime.now();
+    final secilen = await showDatePicker(
+      context: context,
+      initialDate: DateTime.tryParse(_tarih) ?? simdi,
+      firstDate: simdi.subtract(const Duration(days: 90)),
+      lastDate: simdi.add(const Duration(days: 1)),
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.dark(
+            primary: anaRenk,
+            onPrimary: Colors.white,
+            surface: Color(0xFF2A2A3E),
+            onSurface: Colors.white,
+          ),
         ),
-      );
+        child: child!,
+      ),
+    );
+    if (secilen != null) {
+      final yeniTarih =
+          '${secilen.year}-${secilen.month.toString().padLeft(2, '0')}-${secilen.day.toString().padLeft(2, '0')}';
+      final kapali = await _service.gunKapaliMi(widget.sube.id, yeniTarih);
+      if (!mounted) return;
+      if (kapali) {
+        await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SayimSonucEkrani(
+              sube: widget.sube,
+              tarih: yeniTarih,
+              gunKapali: true,
+            ),
+          ),
+        );
+      } else {
+        _verileriYukle(tarihOverride: yeniTarih);
+      }
     }
   }
 
@@ -374,6 +416,11 @@ class _SubeBolumlerEkraniState extends State<SubeBolumlerEkrani> {
         ),
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.calendar_today, color: Colors.white),
+            tooltip: 'Tarih Seç',
+            onPressed: () => _tarihSec(context),
+          ),
           IconButton(
             icon: const Icon(Icons.logout, color: Colors.white),
             onPressed: () {
@@ -529,27 +576,26 @@ class _SubeBolumlerEkraniState extends State<SubeBolumlerEkrani> {
                           },
                         ),
                 ),
-                // Günü Kapat butonu
-                if (!_gunKapali)
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: _gunuKapat,
-                        icon: const Icon(Icons.lock),
-                        label: const Text('Günü Kapat'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.orange,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                // Sonuçları Gör butonu
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _sonucSayfasinaGit,
+                      icon: const Icon(Icons.bar_chart),
+                      label: const Text('Sonuçları Gör'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.orange,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                     ),
                   ),
+                ),
               ],
             ),
     );

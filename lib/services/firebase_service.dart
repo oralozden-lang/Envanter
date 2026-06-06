@@ -326,4 +326,19 @@ class FirebaseService {
         .doc('liste')
         .set({'sira': sira});
   }
+
+  Future<void> sayimKayitGuncelle({
+    required String subeId,
+    required String tarih,
+    required String bolumId,
+    required String kayitId,
+    required double yeniToplam,
+  }) async {
+    await _db
+        .collection('sayimlar')
+        .doc(subeId)
+        .collection(tarih)
+        .doc(kayitId)
+        .update({'toplam': yeniToplam});
+  }
 }
