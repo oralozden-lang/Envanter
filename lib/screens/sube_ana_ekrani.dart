@@ -6,6 +6,7 @@ import '../models/sube.dart';
 import '../models/bolum.dart';
 import '../models/urun.dart';
 import 'sayim/sayim_ekrani.dart';
+import 'sayim/sayim_sonuc_ekrani.dart';
 
 // ─── RENKLER ─────────────────────────────────────────────
 const anaRenk = Color(0xFF2196F3);
@@ -310,6 +311,13 @@ class _SubeBolumlerEkraniState extends State<SubeBolumlerEkrani> {
     if (onay == true) {
       await _service.gunuKapat(widget.sube.id, _tarih);
       setState(() => _gunKapali = true);
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SayimSonucEkrani(sube: widget.sube, tarih: _tarih),
+        ),
+      );
     }
   }
 

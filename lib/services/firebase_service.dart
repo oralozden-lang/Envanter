@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../models/kullanici.dart';
 import '../models/sube.dart';
 import '../models/rol.dart';
@@ -17,12 +18,19 @@ class FirebaseService {
       final query = await _db
           .collection('kullanicilar')
           .where('ad', isEqualTo: ad)
-          .where('sifre', isEqualTo: sifre)
-          .where('aktif', isEqualTo: true)
           .get();
+
       if (query.docs.isEmpty) return null;
-      return Kullanici.fromMap(query.docs.first.data(), query.docs.first.id);
+
+      final doc = query.docs.first;
+      final data = doc.data();
+
+      if (data['sifre'] != sifre) return null;
+      if (data['aktif'] != true) return null;
+
+      return Kullanici.fromMap(data, doc.id);
     } catch (e) {
+      debugPrint('Giriş hatası: $e');
       return null;
     }
   }
@@ -295,5 +303,27 @@ class FirebaseService {
         .collection('ayarlar')
         .doc('genel')
         .set(data, SetOptions(merge: true));
+  }
+
+  // ─── ÜRÜN SIRASI ─────────────────────────────────────────
+
+  Future<List<String>> urunSirasiGetir(String subeId) async {
+    final doc = await _db
+        .collection('subeler')
+        .doc(subeId)
+        .collection('urunSirasi')
+        .doc('liste')
+        .get();
+    if (!doc.exists) return [];
+    return List<String>.from(doc.data()?['sira'] ?? []);
+  }
+
+  Future<void> urunSirasiKaydet(String subeId, List<String> sira) async {
+    await _db
+        .collection('subeler')
+        .doc(subeId)
+        .collection('urunSirasi')
+        .doc('liste')
+        .set({'sira': sira});
   }
 }
